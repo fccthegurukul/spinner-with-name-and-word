@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Word Master Final</title>
+    <style>
+        :root {
+            --bg: #0f172a;
+            --card: #1e293b;
+            --accent: #6366f1;
+            --success: #22c55e;
+            --danger: #ef4444;
+            --warning: #f59e0b;
+            --text: #f8fafc;
+        }
+
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            height: 100vh;
+            margin: 0;
+            display: flex;
+            overflow: hidden;
+        }
+
+        /* --- SIDEBAR --- */
+        .sidebar {
+            width: 320px;
+            background: var(--card);
+            border-right: 1px solid #334155;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            z-index: 10;
+        }
+
+        .logo { font-size: 1.5rem; font-weight: 800; color: var(--accent); margin-bottom: 5px; }
+        
+        .control-panel { background: rgba(0,0,0,0.2); padding: 15px; border-radius: 10px; border: 1px solid #334155; }
+        .setting-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; font-size: 0.9rem; }
+        
+        select, input, textarea {
+            width: 100%; background: #0f172a; border: 1px solid #475569; color: white;
+            padding: 8px; border-radius: 5px; margin-top: 5px;
+        }
+
+        /* Toggle Switch */
+        .switch { position: relative; display: inline-block; width: 40px; height: 20px; }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #475569; transition: .4s; border-radius: 34px; }
+        .slider:before { position: absolute; content: ""; height: 14px; width: 14px; left: 3px; bottom: 3px; background-color: white; transition: .4s; border-radius: 50%; }
+        input:checked + .slider { background-color: var(--accent); }
+        input:checked + .slider:before { transform: translateX(20px); }
+
+        .btn { width: 100%; padding: 10px; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; text-transform: uppercase; margin-top: 5px; }
+        .btn-primary { background: var(--accent); color: white; }
+        .btn-danger { background: var(--danger); color: white; }
+
+        /* Leaderboard */
+        .table-container { flex: 1; overflow-y: auto; margin-top: 10px; }
+        table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+        th { text-align: left; color: #94a3b8; padding: 5px; border-bottom: 1px solid #334155; }
+        td { padding: 6px 5px; border-bottom: 1px solid #334155; }
+        .rank-1 { color: #facc15; } 
+
+        /* --- MAIN AREA --- */
+        .main-area { flex: 1; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+
+        /* SPINNER */
+        .spinner-container { position: relative; width: 550px; height: 550px; }
+        canvas { width: 100%; height: 100%; }
+        .pointer {
+            position: absolute; top: -20px; left: 50%; transform: translateX(-50%);
+            width: 0; height: 0;
+            border-left: 20px solid transparent; border-right: 20px solid transparent;
+            border-top: 40px solid #ef4444; z-index: 5;
+            filter: drop-shadow(0 4px 4px rgba(0,0,0,0.5));
+        }
+
+        /* OVERLAY CARD */
+        #gameOverlay {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%) scale(0.9);
+            background: rgba(15, 23, 42, 0.98); backdrop-filter: blur(10px);
+            padding: 40px 60px; border-radius: 20px; border: 2px solid var(--accent);
+            text-align: center; opacity: 0; pointer-events: none; transition: 0.3s;
+            z-index: 100; box-shadow: 0 0 50px rgba(0,0,0,0.7);
+            min-width: 500px;
+        }
+        #gameOverlay.active { opacity: 1; transform: translate(-50%, -50%) scale(1); pointer-events: auto; }
+
+        .student-name { font-size: 1.5rem; color: #94a3b8; text-transform: uppercase; letter-spacing: 2px; }
+        .word-display { font-size: 4.5rem; font-weight: 800; color: white; margin: 15px 0; text-shadow: 0 0 20px rgba(99, 102, 241, 0.5); }
+        
+        /* TIMER BAR */
+        .timer-container { width: 100%; background: #334155; height: 10px; border-radius: 5px; overflow: hidden; margin: 20px 0; display: none; }
+        .timer-bar { height: 100%; width: 100%; background: var(--success); transition: width linear; }
+        .timer-text { font-size: 1.2rem; font-weight: bold; color: var(--warning); margin-bottom: 5px; display: none;}
+
+        .controls-hint { display: flex; gap: 20px; justify-content: center; margin-top: 20px; }
+        .key-box { background: #334155; padding: 8px 15px; border-radius: 8px; border: 1px solid #475569; font-size: 0.9rem; }
+        .key { background: #0f172a; padding: 2px 6px; border-radius: 4px; font-weight: bold; color: var(--accent); border: 1px solid #475569; margin-right: 5px;}
+
+        /* FEEDBACK STATES */
+        .feedback-correct { border-color: var(--success) !important; box-shadow: 0 0 60px rgba(34, 197, 94, 0.3) !important; }
+        .feedback-wrong { border-color: var(--danger) !important; box-shadow: 0 0 60px rgba(239, 68, 68, 0.3) !important; }
+        .status-msg { font-size: 1.5rem; font-weight: bold; height: 30px; margin-top: 10px; }
+
+    </style>
+</head>
+<body>
+
+    <div class="sidebar">
+        <div class="logo">🎡 Word Master</div>
+        
+        <div class="control-panel">
+            <div class="setting-row">
+                <span>Auto Spin Next</span>
+                <label class="switch">
+                    <input type="checkbox" id="autoSpinToggle" checked>
+                    <span class="slider"></span>
+                </label>
+            </div>
+            <div class="setting-row">
+                <span>Sound Effects</span>
+                <label class="switch">
+                    <input type="checkbox" id="soundToggle" checked>
+                    <span class="slider"></span>
+                </label>
+            </div>
+            <div style="margin-top: 10px;">
+                <label style="font-size:0.85rem; color:#94a3b8;">Answer Time (Seconds)</label>
+                <input type="number" id="timerInput" value="10" min="3" max="60">
+            </div>
+        </div>
+
+        <div>
+            <label style="font-size:0.85rem; color:#94a3b8;">Select Level</label>
+            <select id="levelSelect">
+                <option value="1">Level 1 (Easy)</option>
+                <option value="2">Level 2 (Medium)</option>
+                <option value="3">Level 3 (Hard)</option>
+                <option value="4">Level 4 (Expert)</option>
+            </select>
+        </div>
+
+        <div>
+            <label style="font-size:0.85rem; color:#94a3b8;">Students (Comma Separated)</label>
+            <textarea id="studentInput" rows="3">Aarav, Rohan, Priya, Amit, Sara, Vikram</textarea>
+            <button class="btn btn-primary" onclick="loadStudents()">Update List</button>
+        </div>
+
+        <div class="table-container">
+            <label style="font-size:0.9rem; font-weight:bold; color:#f8fafc;">🏆 Leaderboard</label>
+            <table id="leaderboardTable">
+                <thead><tr><th>#</th><th>Name</th><th>Pts</th></tr></thead>
+                <tbody></tbody>
+            </table>
+        </div>
+
+        <button class="btn btn-danger" onclick="resetGame()">Reset Game</button>
+    </div>
+
+    <div class="main-area">
+        <div class="spinner-container">
+            <div class="pointer"></div>
+            <canvas id="wheelCanvas"></canvas>
+        </div>
+
+        <button class="btn btn-primary" id="spinBtn" style="width: 200px; padding: 15px; font-size: 1.2rem; margin-top: 30px; z-index: 10;">START SPIN</button>
+
+        <div id="gameOverlay">
+            <div class="student-name" id="activeStudent">STUDENT NAME</div>
+            <div class="word-display" id="activeWord">WORD</div>
+
+            <div class="timer-text" id="timerText">Time: 10s</div>
+            <div class="timer-container" id="timerContainer">
+                <div class="timer-bar" id="timerBar"></div>
+            </div>
+
+            <div class="status-msg" id="statusMsg"></div>
+
+            <div class="controls-hint" id="controlsHint">
+                <div class="key-box"><span class="key">A</span> Correct (+1)</div>
+                <div class="key-box"><span class="key">F</span> Wrong (-0.5)</div>
+            </div>
+
+            <div id="manualNextBtn" style="display:none; margin-top:20px;">
+                <button class="btn btn-primary" onclick="startSpin()">SPIN NEXT ▶</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ================= CONFIG =================
+        const wordDatabase = {
+            1: ["Bull","Pull","Full","But","Cut","Put","Book","Look","Rich","Poor","Land","Sand","Band","Joy","Boy","Toy","At","Us","On","Up","Note","Nose","Rose","Keep","Deep","Seed","Feet","Must","Just","Dust","Back","Pack","Sack"],
+            2: ["Stage","Star","Stop","First","Shirt","Share","Chair","Cheap","Sheep","Sleep","Green","Tree","Three","Bring","Thing","King","Sing","Long","Song","Wrong","Write","White","Whole","Those","These","That","This"],
+            3: ["Folded","Wanted","Needed","Called","Looked","Played","Stayed","Prayed","Spray","Tray","Clay","Day","Way","Say","Pay","May","Lay","Away","Today","Follow","Yellow","Pillow","Fellow","Shallow","Shadow"],
+            4: ["Though","Thought","Through","Enough","Laugh","Daughter","Caught","Taught","Bought","Brought","Fought","Height","Weight","Eight","High","Sigh","Right","Light","Fight","Sight","Night","Might","Tight"]
+        };
+
+        const colors = ['#ef4444', '#3b82f6', '#22c55e', '#f59e0b', '#a855f7', '#06b6d4'];
+        
+        let students = [];
+        let isSpinning = false;
+        let currentRotation = 0;
+        let gameState = 'IDLE'; // IDLE, SPINNING, ANSWERING, RESULT_DELAY
+        let activeStudentIndex = -1;
+        let timerInterval = null;
+
+        // Canvas Setup
+        const canvas = document.getElementById('wheelCanvas');
+        const ctx = canvas.getContext('2d');
+        const size = 550;
+        canvas.width = size * 2; canvas.height = size * 2; // Retina support
+        canvas.style.width = size + "px"; canvas.style.height = size + "px";
+        ctx.scale(2, 2);
+        const centerX = size/2; const centerY = size/2; const radius = size/2 - 20;
+
+        // Audio
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        const audioCtx = new AudioContext();
+
+        // ================= INITIALIZATION =================
+        function loadStudents() {
+            const input = document.getElementById('studentInput').value;
+            const names = input.split(',').map(n => n.trim()).filter(n => n);
+            students = names.map(n => ({ name: n, score: 0, attempts: 0 }));
+            if(students.length > 0) { drawWheel(); updateLeaderboard(); }
+        }
+
+        function drawWheel() {
+            if (students.length === 0) return;
+            const sliceAngle = (2 * Math.PI) / students.length;
+            ctx.clearRect(0,0, size, size);
+
+            students.forEach((student, i) => {
+                const startAngle = currentRotation + (i * sliceAngle);
+                const endAngle = startAngle + sliceAngle;
+                
+                // Slice
+                ctx.beginPath();
+                ctx.moveTo(centerX, centerY);
+                ctx.arc(centerX, centerY, radius, startAngle, endAngle);
+                ctx.fillStyle = colors[i % colors.length];
+                ctx.fill();
+                ctx.lineWidth = 2; ctx.strokeStyle = "#1e293b"; ctx.stroke();
+
+                // Text
+                ctx.save();
+                ctx.translate(centerX, centerY);
+                ctx.rotate(startAngle + sliceAngle / 2);
+                ctx.textAlign = "right"; ctx.fillStyle = "white";
+                ctx.font = "bold 18px Arial"; ctx.shadowColor = "rgba(0,0,0,0.5)"; ctx.shadowBlur = 4;
+                ctx.fillText(student.name, radius - 30, 6);
+                ctx.restore();
+            });
+            
+            // Center Knob
+            ctx.beginPath(); ctx.arc(centerX, centerY, 25, 0, 2 * Math.PI);
+            ctx.fillStyle = "white"; ctx.fill();
+        }
+
+        // ================= SPIN LOGIC =================
+        function startSpin() {
+            if (gameState === 'SPINNING' || students.length === 0) return;
+            
+            gameState = 'SPINNING';
+            // Hide Overlay & UI
+            document.getElementById('gameOverlay').classList.remove('active', 'feedback-correct', 'feedback-wrong');
+            document.getElementById('spinBtn').style.display = 'none';
+            document.getElementById('manualNextBtn').style.display = 'none';
+            
+            // Spin Animation Vars
+            const spinDuration = 2500;
+            const extraRotations = 5;
+            const targetRot = currentRotation + (extraRotations * 2 * Math.PI) + (Math.random() * 2 * Math.PI);
+            const startRot = currentRotation;
+            let startTime = null;
+            let lastTickSlice = -1;
+
+            function animate(timestamp) {
+                if (!startTime) startTime = timestamp;
+                const progress = Math.min((timestamp - startTime) / spinDuration, 1);
+                const ease = 1 - Math.pow(1 - progress, 4); // Quartic Ease Out
+                
+                currentRotation = startRot + (targetRot - startRot) * ease;
+                drawWheel();
+
+                // Sound Logic
+                if (document.getElementById('soundToggle').checked) {
+                    const sliceAngle = (2 * Math.PI) / students.length;
+                    const normRot = (currentRotation + Math.PI/2) % (2 * Math.PI);
+                    const currentSlice = Math.floor((2 * Math.PI - normRot) / sliceAngle) % students.length;
+                    
+                    if (currentSlice !== lastTickSlice && progress < 0.98) {
+                        playTick();
+                        lastTickSlice = currentSlice;
+                    }
+                }
+
+                if (progress < 1) requestAnimationFrame(animate);
+                else {
+                    currentRotation = targetRot % (2 * Math.PI);
+                    finishSpin();
+                }
+            }
+            requestAnimationFrame(animate);
+        }
+
+        function finishSpin() {
+            // Calculate Winner
+            const sliceAngle = (2 * Math.PI) / students.length;
+            const normRot = currentRotation % (2 * Math.PI);
+            let angleAtPointer = (3 * Math.PI / 2) - normRot;
+            if (angleAtPointer < 0) angleAtPointer += (2 * Math.PI);
+            activeStudentIndex = Math.floor(angleAtPointer / sliceAngle) % students.length;
+
+            // Select Word
+            const level = document.getElementById('levelSelect').value;
+            const words = wordDatabase[level];
+            const word = words[Math.floor(Math.random() * words.length)];
+
+            // Setup Overlay
+            document.getElementById('activeStudent').innerText = students[activeStudentIndex].name;
+            document.getElementById('activeWord').innerText = word;
+            document.getElementById('statusMsg').innerText = "";
+            document.getElementById('controlsHint').style.opacity = "1";
+            
+            // Show Overlay
+            const overlay = document.getElementById('gameOverlay');
+            overlay.className = 'active'; // Clean classes
+            
+            startAnswerTimer();
+        }
+
+        // ================= TIMER & SCORING =================
+        function startAnswerTimer() {
+            gameState = 'ANSWERING';
+            const duration = parseInt(document.getElementById('timerInput').value);
+            
+            // UI Setup
+            const bar = document.getElementById('timerBar');
+            const txt = document.getElementById('timerText');
+            const container = document.getElementById('timerContainer');
+            
+            container.style.display = 'block';
+            txt.style.display = 'block';
+            txt.innerText = `Time to Answer: ${duration}s`;
+            txt.style.color = "#facc15"; // Yellow
+            
+            // Reset Animation
+            bar.style.transition = 'none';
+            bar.style.width = '100%';
+            bar.style.backgroundColor = 'var(--success)';
+            
+            // Force Reflow
+            void bar.offsetWidth;
+
+            // Start Animation
+            bar.style.transition = `width ${duration}s linear`;
+            bar.style.width = '0%';
+
+            // Logical Timer
+            let timeLeft = duration;
+            clearInterval(timerInterval);
+            
+            timerInterval = setInterval(() => {
+                timeLeft--;
+                txt.innerText = `Time to Answer: ${timeLeft}s`;
+                
+                if (timeLeft <= 3) {
+                     bar.style.backgroundColor = 'var(--danger)';
+                     txt.style.color = 'var(--danger)';
+                }
+
+                if (timeLeft <= 0) {
+                    clearInterval(timerInterval);
+                    txt.innerText = "TIME UP!";
+                    // Note: We don't auto-fail. We wait for teacher input.
+                }
+            }, 1000);
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (gameState !== 'ANSWERING') return;
+            const key = e.key.toLowerCase();
+            if (key === 'a') submitScore(1);
+            if (key === 'f') submitScore(-0.5);
+        });
+
+        function submitScore(points) {
+            gameState = 'RESULT_DELAY';
+            clearInterval(timerInterval); // Stop timer immediately
+
+            // Update Data
+            students[activeStudentIndex].attempts++;
+            students[activeStudentIndex].score += points;
+            updateLeaderboard();
+
+            // UI Feedback
+            const overlay = document.getElementById('gameOverlay');
+            const msg = document.getElementById('statusMsg');
+            const controls = document.getElementById('controlsHint');
+            
+            // Hide Timer UI
+            document.getElementById('timerContainer').style.display = 'none';
+            document.getElementById('timerText').style.display = 'none';
+            controls.style.opacity = "0";
+
+            if (points > 0) {
+                overlay.classList.add('feedback-correct');
+                msg.innerText = "✅ Correct! (+1)";
+                msg.style.color = "var(--success)";
+                playSound('win');
+            } else {
+                overlay.classList.add('feedback-wrong');
+                msg.innerText = "❌ Wrong! (-0.5)";
+                msg.style.color = "var(--danger)";
+                playSound('lose');
+            }
+
+            // Next Round Logic
+            const autoSpin = document.getElementById('autoSpinToggle').checked;
+            if (autoSpin) {
+                setTimeout(startSpin, 3000); // Wait 3s then spin
+            } else {
+                document.getElementById('manualNextBtn').style.display = 'block';
+            }
+        }
+
+        // ================= UTILS =================
+        function updateLeaderboard() {
+            const tbody = document.querySelector('#leaderboardTable tbody');
+            tbody.innerHTML = '';
+            const sorted = [...students].sort((a,b) => b.score - a.score);
+            sorted.forEach((s, i) => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `<td class="${i===0?'rank-1':''}">${i+1}</td><td>${s.name}</td><td>${s.score}</td>`;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function playTick() {
+            if(audioCtx.state === 'suspended') audioCtx.resume();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            osc.frequency.value = 800; osc.type = 'triangle';
+            gain.gain.setValueAtTime(0.05, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.03);
+            osc.start(); osc.stop(audioCtx.currentTime + 0.05);
+        }
+
+        function playSound(type) {
+            if (!document.getElementById('soundToggle').checked) return;
+            if(audioCtx.state === 'suspended') audioCtx.resume();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            
+            const now = audioCtx.currentTime;
+            if (type === 'win') {
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(523, now);
+                osc.frequency.linearRampToValueAtTime(1046, now + 0.1); // C5 -> C6
+                gain.gain.setValueAtTime(0.1, now);
+                gain.gain.linearRampToValueAtTime(0, now + 0.4);
+                osc.start(); osc.stop(now + 0.4);
+            } else {
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(150, now);
+                osc.frequency.linearRampToValueAtTime(50, now + 0.3); // Drop
+                gain.gain.setValueAtTime(0.1, now);
+                gain.gain.linearRampToValueAtTime(0, now + 0.3);
+                osc.start(); osc.stop(now + 0.3);
+            }
+        }
+
+        function resetGame() {
+            students.forEach(s => { s.score = 0; s.attempts = 0; });
+            updateLeaderboard();
+            gameState = 'IDLE';
+            document.getElementById('gameOverlay').classList.remove('active');
+            document.getElementById('spinBtn').style.display = 'block';
+        }
+
+        // START
+        document.getElementById('spinBtn').addEventListener('click', startSpin);
+        loadStudents();
+    </script>
+</body>
+</html>
